@@ -47,6 +47,9 @@ jobs:
           $hash = (Get-FileHash package/ECHO-Desktop.exe -Algorithm SHA256).Hash
           "$hash  ECHO-Desktop.exe" | Set-Content package/SHA256SUMS -Encoding ascii
           Copy-Item LICENSE package/
+      - name: Validate MSIX layout and round-trip the Windows binary
+        shell: pwsh
+        run: ./scripts/package-echo.ps1 -Executable ./package/ECHO-Desktop.exe -ValidationOnly
       - id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

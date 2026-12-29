@@ -86,3 +86,45 @@ test('Standalone Gemini uses no local account, bounds chat and asks before shari
   assert.equal(await page.evaluate(()=>window.calls.at(-1).data.turns),undefined)
  }finally{await browser.close()}
 })
+
+test('A single frame stops capture before preview and is sent only once after consent',async()=>{
+ const browser=await chromium.launch({channel:'chrome',headless:true})
+ try{
+  const page=await browser.newPage()
+  page.setDefaultTimeout(5000)
+  const src=await readFile(new URL('../public/echo.js',import.meta.url),'utf8')
+  await page.addScriptTag({content:src.replace('export function','function')})
+  await page.evaluate(()=>{
+    window.calls=[]
+    Object.defineProperty(navigator,'mediaDevices',{value:{getDisplayMedia:async()=>{
+      const canvas=document.createElement('canvas')
+      canvas.width=200;canvas.height=120
+      const ctx=canvas.getContext('2d')
+      ctx.fillStyle='orange';ctx.fillRect(0,0,200,120)
+      window.stream=canvas.captureStream(15)
+      return stream
+    }}})
+    mountEcho(async(op,data)=>{calls.push({op,data});return 'response'})
+  })
+  await page.click('#echo-launch')
+  await page.click('#standalone')
+  await page.fill('textarea','Describe')
+  for(const accept of [false,true]){
+    await page.click('#capture')
+    await page.waitForSelector('#snapshot img')
+    assert.equal(await page.evaluate(()=>window.stream.getTracks()[0].readyState),'ended')
+    assert.equal(await page.evaluate(()=>window.calls.length),0)
+    page.once('dialog',d=>accept?d.accept():d.dismiss())
+    await page.click('#ask')
+    assert.equal(await page.isVisible('#snapshot'),false)
+  }
+  assert.ok((await page.evaluate(()=>window.calls[0].data.image)).startsWith('/9j/'))
+  await page.fill('textarea','Continue')
+  await page.click('#ask')
+  assert.equal(await page.evaluate(()=>window.calls[1].data.image),undefined)
+  await page.click('#capture')
+  await page.waitForSelector('#snapshot img')
+  await page.click('#stop')
+  assert.equal(await page.getAttribute('#snapshot img','src'),null)
+ }finally{await browser.close()}
+})

@@ -20,6 +20,22 @@ Set GEMINI_API_KEY in the launching process only. Never paste keys into issues, 
 
 For optional local voice, connect to your existing ECHO API on 127.0.0.1 port 8000 instead. Recording in this mode uses local transcription. Submitted chat still goes to Google. Only use enrolled voices with consent. Spoken responses are synthetic. The desktop action interface is separate from companion chat. Review every proposed action and keep sensitive windows out of captures. API quotas and provider terms apply.
 
+### Review a screen with Gemini
+
+Click **Snapshot** and select a source, or use Win+Shift+S and paste a PNG or JPEG into the message field. The console stops the video track after capturing one frame. Check the preview and type a question. Sharing requires confirmation. Stop, Close and Remove snapshot discard the pending frame. A follow-up can include prior text answers but does not resubmit the image. Use the desktop action interface separately for controls.
+
+## Microsoft Store packaging
+
+Run the following after building the executable to validate the x64 layout with the Windows SDK. This produces a disposable test package in artifacts and checks the executable checksum after unpacking. Never submit the validation identity.
+
+```powershell
+.\scripts\package-echo.ps1 -Executable .\src-rust\target\release\reflexdesk.exe -ValidationOnly
+```
+
+For a real submission, obtain your own [individual developer account](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer) and reserve the app name in Partner Center. Replace -ValidationOnly with -Identity, -Publisher, -PublisherDisplayName and -DisplayName matching that reservation, and specify -Version with four components ending in zero. The output is unsigned. [Microsoft signs Store packages](https://learn.microsoft.com/en-us/windows/msix/package/sign-msix-package-guide) through its submission process. This does not sign Cargo helpers or standalone executables. No Store submission runs in CI.
+
+Before submission, review licensing and branding, provide privacy disclosures, explain the microphone and restricted runFullTrust capability for desktop integration, and test through a private Store audience after certification. Package validation alone cannot confirm Store eligibility, WebView2 behavior or local launch.
+
 ## Windows build and trust
 
 [GitHub Actions](https://github.com/dhairyakumar018/ECHO-Desktop/actions/workflows/echo-windows.yml) builds x64 on a standard Windows runner. An unsigned artifact and checksum are for testing only. A checksum cannot establish publisher trust. If Windows reports 4551, leave security enabled. Cloud compilation does not grant permission to run an unsigned build locally.

@@ -17,8 +17,12 @@ export function mountEcho(send) {
       <label>AI voice<select id="speaker"><option value="">Text only</option></select></label>
       <label>Language<select id="language"><option>Auto</option><option>English</option><option>Hindi</option><option>Hinglish</option></select></label>
       <p id="answer" aria-live="polite"></p>
+      <div id="snapshot" hidden>
+        <img alt="Snapshot to share with Gemini" style="width:100%">
+        <button id="discard">Remove snapshot</button>
+      </div>
       <textarea rows="3" maxlength="2400" placeholder="Ask a question" aria-label="Message"></textarea>
-      <div><button id="record">Record</button> <button id="ask">Ask ECHO</button> <button id="stop">Stop</button> <button id="logout">Sign out</button></div>
+      <div><button id="capture">Snapshot</button> <button id="record">Record</button> <button id="ask">Ask ECHO</button> <button id="stop">Stop</button> <button id="logout">Sign out</button></div>
     </section><p role="status">Google receives prompts and recent replies. Local voice is optional.</p>`
   document.body.append(launch,panel)
   const q = s => panel.querySelector(s)
@@ -37,8 +41,75 @@ export function mountEcho(send) {
     status(apiOnly?'Google receives prompts and approved audio.':'Google receives prompts. Voice uses local ECHO.')
   }
   q('#standalone').onclick=()=>{if(!busy)session(true)}
+  let frame, captureStream
+  function discard(){
+    frame=null
+    q('#snapshot img').removeAttribute('src')
+    q('#snapshot').hidden=true
+    q('#ask').textContent='Ask ECHO'
+  }
+  q('#discard').onclick=()=>{discard();status('Snapshot removed')}
+  function preview(source,width,height){
+    if(!width||!height)throw new Error('No readable image')
+    const scale=Math.min(1,1440/width,960/height)
+    const canvas=document.createElement('canvas')
+    canvas.width=Math.max(1,Math.round(width*scale))
+    canvas.height=Math.max(1,Math.round(height*scale))
+    canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height)
+    const url=canvas.toDataURL('image/jpeg',0.87)
+    frame=url.split(',')[1]
+    q('#snapshot img').src=url
+    q('#snapshot').hidden=false
+    q('#ask').textContent='Ask with snapshot'
+    status('Preview only. Remove sensitive information before sharing.')
+  }
+  q('textarea').onpaste=e=>{
+    const clip=e.clipboardData?.files[0]
+    if(!clip)return
+    e.preventDefault()
+    if(busy||recorder)return
+    discard()
+    if(!['image/jpeg','image/png'].includes(clip.type)||clip.size>8000000){
+      status('Paste a PNG or JPEG under 8 MB.');return
+    }
+    run(async current=>{
+      const bitmap=await createImageBitmap(clip)
+      try{if(current())preview(bitmap,bitmap.width,bitmap.height)}
+      finally{bitmap.close()}
+    })
+  }
+  q('#capture').onclick=()=>{
+    if(busy||recorder)return
+    discard()
+    if(!navigator.mediaDevices?.getDisplayMedia){
+      status('Use Win+Shift+S and paste an image in the message field.');return
+    }
+    run(async current=>{
+      status('Select a window for one frame, or paste a screenshot.')
+      const stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false})
+      const video=document.createElement('video')
+      let timeout
+      try{
+        if(!current())return
+        captureStream=stream
+        video.muted=true
+        video.srcObject=stream
+        await Promise.race([video.play(),new Promise((_,reject)=>{
+          timeout=setTimeout(()=>reject(new Error('Capture timed out. Paste a screenshot instead.')),5000)
+        })])
+        if(current())preview(video,video.videoWidth,video.videoHeight)
+      }finally{
+        clearTimeout(timeout)
+        stream.getTracks().forEach(track=>track.stop())
+        video.srcObject=null
+        captureStream=null
+      }
+    })
+  }
   function stop() {
     epoch++
+    discard()
+    captureStream?.getTracks().forEach(track=>track.stop())
     clearTimeout(timer)
     if(recorder?.state==='recording') recorder.stop()
     recorder?.stream.getTracks().forEach(track=>track.stop())
@@ -58,7 +129,7 @@ export function mountEcho(send) {
   }
   launch.onclick=()=>panel.showModal()
   q('#dismiss').onclick=()=>panel.close()
-  panel.onclose=stop
+  panel.onclose=()=>{stop();form.reset()}
   q('#stop').onclick=stop
   const form=q('form')
   function connect(guest) {
@@ -135,7 +206,9 @@ export function mountEcho(send) {
               return
             }
             status('Transcribing locally…')
-            const result=await send('echo_transcribe',{audio:await encode(new Blob(chunks))})
+            const clip=await encode(new Blob(chunks))
+            if(!valid())return
+            const result=await send('echo_transcribe',{audio:clip})
             if(valid()){
               q('textarea').value=result.segments.map(s=>s.text.trim()).join(' ')
               status('Review before sending')
@@ -151,12 +224,17 @@ export function mountEcho(send) {
   }
   q('#ask').onclick=()=>{
     const text=q('textarea').value.trim()
-    if(!text||recorder)return
+    if(!text||recorder||busy)return
+    const image=frame
+    if(image&&!window.confirm('Send this displayed snapshot, prompt and recent chat to Google Gemini? Free-tier data may be used for product improvement.')){
+      discard();status('Snapshot discarded without sending.');return
+    }
+    discard()
     run(async current=>{
       audio?.pause()
       const language=q('#language').value,voice=q('#speaker').value
       status('Thinking…')
-      const answer=await send('echo_chat',{text,language,...(turns.length?{turns}:{})})
+      const answer=await send('echo_chat',{text,language,...(image?{image}:{}),...(turns.length?{turns}:{})})
       if(!current())return
       turns=[...turns,{question:text,answer:answer.slice(0,1600)}].slice(-3)
       q('#answer').textContent=answer
