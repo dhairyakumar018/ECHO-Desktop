@@ -3,16 +3,27 @@ on:
   push:
     branches: [echo-windows]
   workflow_dispatch:
+    inputs:
+      sign:
+        description: Submit an approved release for SignPath review
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: echo-windows-${{ github.ref }}
+  group: echo-native-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
     if: github.repository == 'dhairyakumar018/ECHO-Desktop'
     runs-on: windows-2025
     timeout-minutes: 55
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -22,23 +33,65 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
-      - run: rustup toolchain install 1.95.0 --profile minimal
+      - run: rustup toolchain install 1.100.0 --profile minimal
       - name: Build Windows app
-        run: cargo +1.95.0 build --locked --release --features custom-protocol --manifest-path src-rust/Cargo.toml --bin reflexdesk
+        run: cargo +1.100.0 build --locked --release --features custom-protocol --manifest-path src-rust/Cargo.toml --bin reflexdesk
       - run: npm test
       - name: Verify executable and generate checksum
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path package
           Copy-Item src-rust/target/release/reflexdesk.exe package/ECHO-Desktop.exe
-          & ./package/ECHO-Desktop.exe --version
-          if ($LASTEXITCODE) { throw "Version check failed" }
+          $check = Start-Process -FilePath ./package/ECHO-Desktop.exe -ArgumentList "--version" -WindowStyle Hidden -PassThru -Wait
+          if ($check.ExitCode -ne 0) { throw "Version check failed" }
           $hash = (Get-FileHash package/ECHO-Desktop.exe -Algorithm SHA256).Hash
           "$hash  ECHO-Desktop.exe" | Set-Content package/SHA256SUMS -Encoding ascii
           Copy-Item LICENSE package/
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ECHO-Windows-x64-unsigned
           path: package/
+          if-no-files-found: error
+          retention-days: 5
+  sign:
+    if: github.event_name == 'workflow_dispatch' && inputs.sign && github.ref == 'refs/heads/echo-windows' && vars.SIGNPATH_APPROVED == 'true'
+    needs: build
+    environment: signpath-release
+    permissions:
+      actions: read
+      contents: read
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: SignPath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
+          github-artifact-id: ${{ needs.build.outputs.artifact }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+      - name: Verify trusted Authenticode signature and expected signer
+        shell: pwsh
+        env:
+          EXPECTED: ${{ vars.SIGNPATH_CERT_THUMBPRINT }}
+        run: |
+          $file = 'signed/ECHO-Desktop.exe'
+          $sig = Get-AuthenticodeSignature -LiteralPath $file
+          if (!$env:EXPECTED -or $sig.Status -ne 'Valid' -or $sig.SignerCertificate.Thumbprint -ne $env:EXPECTED) {
+            throw 'Signed file did not match the approved certificate'
+          }
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+          "$hash  ECHO-Desktop.exe" | Set-Content signed/SHA256SUMS -Encoding ascii
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ECHO-Windows-x64-signed
+          path: |
+            signed/ECHO-Desktop.exe
+            signed/LICENSE
+            signed/SHA256SUMS
           if-no-files-found: error
           retention-days: 5

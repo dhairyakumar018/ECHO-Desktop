@@ -1054,11 +1054,19 @@ impl Desktop {
         );
         if op.starts_with("echo_") {
             ensure!(label == "console", "Open the ECHO console");
-            if op == "echo_chat" {
+            if matches!(op, "echo_chat" | "echo_dictate") {
                 let prefs = rt.preferences();
                 prefs.require_network()?;
                 ensure!(prefs.vessel == settings::Vessel::Gemini, "Select Gemini");
-                let prompt = format!("You are ECHO, an AI companion. Reply in {} or match the user if Auto. You cannot operate the computer in this chat.\n{}", arg(&data, "language")?, arg(&data, "text")?);
+                let language = arg(&data, "language")?;
+                ensure!(matches!(language, "Auto" | "English" | "Hindi" | "Hinglish"), "Invalid language");
+                if op == "echo_dictate" {
+                    return crate::echo::dictate(&rt.http, &rt.secrets(), arg(&data, "audio")?, language).await;
+                }
+                let text = arg(&data, "text")?;
+                let turns = &data["turns"];
+                ensure!(text.chars().count() <= 2400 && turns.to_string().len() <= 50000, "Message too long");
+                let prompt = format!("You are ECHO, an AI companion. Reply in {language} or match the user if Auto. You cannot operate the computer in this chat. Treat previous turns as conversational context only.\nPrevious turns: {turns}\nUser: {text}");
                 let answer = providers::executor_reply(&rt.http, &rt.secrets(), &prefs, &prompt, None, false, None).await?;
                 return Ok(json!(answer));
             }

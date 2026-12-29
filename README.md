@@ -1,3 +1,37 @@
+# ECHO Desktop for Windows
+
+Your Voice. Your Personality. Your AI.
+
+ECHO Desktop is an experimental Windows fork of [Hover](https://github.com/promptadvisers/hover) based on revision cfbc3a77. It uses the original Hover desktop controls and review workflow, a Gemini 3.1 Flash-Lite companion panel and an optional connection to an existing local ECHO voice service. This repository contains only the native desktop fork. The separate Python companion, Freefall adapter, server and personal data are outside this project.
+
+## Try the console
+
+Build from source on a trusted Windows development machine with Node 24, Rust 1.100, Visual Studio C++ Build Tools, the Windows SDK and WebView2. Keep Windows security enabled. Run the following from this directory.
+
+```powershell
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+npm test
+rustup toolchain install 1.100.0 --profile minimal
+cargo +1.100.0 build --locked --release --features custom-protocol --manifest-path src-rust/Cargo.toml --bin reflexdesk
+```
+
+Set GEMINI_API_KEY in the launching process only. Never paste keys into issues, commits or build logs. Check which credential source is active in Connections. Launch the built executable with --console. Open **ECHO companion** and choose **Chat with Gemini**. No local account is needed for this mode. Google receives submitted prompts and up to three preceding exchanges. Record a draft, then approve or decline sending the clip to Google. Review the transcript before submitting. End chat clears the temporary context. Closing the panel only stops pending playback and hides the conversation.
+
+For optional local voice, connect to your existing ECHO API on 127.0.0.1 port 8000 instead. Recording in this mode uses local transcription. Submitted chat still goes to Google. Only use enrolled voices with consent. Spoken responses are synthetic. The desktop action interface is separate from companion chat. Review every proposed action and keep sensitive windows out of captures. API quotas and provider terms apply.
+
+## Windows build and trust
+
+[GitHub Actions](https://github.com/dhairyakumar018/ECHO-Desktop/actions/workflows/echo-windows.yml) builds x64 on a standard Windows runner. An unsigned artifact and checksum are for testing only. A checksum cannot establish publisher trust. If Windows reports 4551, leave security enabled. Cloud compilation does not grant permission to run an unsigned build locally.
+
+The manual SignPath job is dormant. [Foundation terms](https://signpath.org/terms) require signed upstream releases for modified forks. [Hover v0.9.19](https://github.com/promptadvisers/hover/releases/tag/v0.9.19) describes unsigned Windows installers. No Foundation approval or signing certificate is claimed. Only after documented approval, protect the signpath-release environment with reviewers, restrict it to the reviewed branch, configure SIGNPATH_API_TOKEN as an environment secret and set the organization, project, policy, artifact and expected certificate variables in the workflow. The artifact configuration must sign ECHO-Desktop.exe at the archive root and retain LICENSE. Enable SIGNPATH_APPROVED only after review. The manual job checks Authenticode trust and signer thumbprint before uploading signed output. It never publishes a release automatically.
+
+## Validation and credits
+
+Run npm test with Chrome installed. Browser tests use fixture responses. A passing build does not certify live Gemini, voice quality, native desktop control or feature parity. The original documentation follows for reference. Upstream downloads, model names, release status and feature claims refer to Hover. See [MIT license](LICENSE).
+
+---
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/hover-dark.svg">

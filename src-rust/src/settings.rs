@@ -410,7 +410,7 @@ impl Default for Prefs {
 impl Prefs {
     pub fn executor(&self) -> String {
         let (name, model) = match self.vessel {
-            Vessel::Gemini => return "Gemini 4 Neon · Google API".into(),
+            Vessel::Gemini => return "Gemini 3.1 Flash-Lite · Google API".into(),
             Vessel::Carbon => return "Gemini 4 Carbon · Google API".into(),
             Vessel::Claude => ("Claude CLI", &self.claude_model),
             Vessel::Codex => {
@@ -1014,7 +1014,7 @@ fn saved_prefs(dir: &Path) -> Option<Prefs> {
 }
 
 pub fn save_prefs(dir: &Path, p: &Prefs, keys: &Keys) -> Result<()> {
-    ensure!(p.recovery || (p.vessel == Vessel::Gemini && !p.local_only &&
+    ensure!(p.recovery || p.local_only || (p.vessel == Vessel::Gemini && !p.local_only &&
         !p.reflex && p.voice == Speech::Text && !p.embedding && !p.workspace),
         "ECHO Desktop uses Gemini Flash-Lite for desktop tasks.");
     p.validate()?;
@@ -1043,13 +1043,12 @@ pub fn save_prefs(dir: &Path, p: &Prefs, keys: &Keys) -> Result<()> {
     crate::guard::set_incognito_shield(p.incognito_shield);
     Ok(())
 }
-pub fn load_prefs_and_keys(dir: &Path, _use_vault: bool) -> (Prefs, Keys) {
+pub fn load_prefs_and_keys(dir: &Path, use_vault: bool) -> (Prefs, Keys) {
     let mut p = saved_prefs(dir).unwrap_or_else(|| Prefs {
         control_mode: crate::model::Mode::Guide,
         ..Default::default()
     });
-    if !p.recovery {
-        p.local_only = false;
+    if !p.recovery && !p.local_only {
         p.vessel = Vessel::Gemini;
     }
     p.voice = Speech::Text;
@@ -1060,7 +1059,7 @@ pub fn load_prefs_and_keys(dir: &Path, _use_vault: bool) -> (Prefs, Keys) {
     p.local_url = "http://127.0.0.1:11434".into();
     p.local_model = "qwen3-vl:2b".into();
     crate::guard::set_incognito_shield(p.incognito_shield);
-    let keys = Keys::for_prefs(false, &p).unwrap_or_default();
+    let keys = Keys::for_prefs(use_vault, &p).unwrap_or_default();
     (p, keys)
 }
 

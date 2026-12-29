@@ -15,7 +15,7 @@ export const select = (id, values, title, cls = '') =>
 export const sw = (key, title, desc) =>
   `<label class="switch-row"><span><strong>${title}</strong><small>${desc}</small></span><input type="checkbox" id="${key}" role="switch"><span class="switch"></span></label>`
 export const providers = {
-  gemini: 'Gemini 4 Neon · API',
+  gemini: 'Gemini 3.1 Flash-Lite · API',
   carbon: 'Gemini 4 Carbon · API',
   codex: 'Codex · ChatGPT',
   claude: 'Claude · Subscription',

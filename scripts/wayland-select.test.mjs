@@ -483,7 +483,7 @@ test('Keyboard navigation, disabled skipping, typeahead, Enter/Space commit, Esc
     const wrap = new env.FakeElement('span')
     wrap.classList.add('choice')
     const select = new env.FakeSelect('vessel', 'Active execution model', [
-      ['gemini', 'Gemini 4 Neon · API'],
+      ['gemini', 'Gemini 3.1 Flash-Lite · API'],
       ['carbon', 'Gemini 4 Carbon · API', true],
       ['codex', 'Codex · ChatGPT'],
       ['claude', 'Claude · Subscription'],
