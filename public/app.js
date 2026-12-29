@@ -1,3 +1,4 @@
+import { mountEcho } from './echo.js'
 import { holdToTalk } from './hold-to-talk.js'
 import { desktopAccess, accessPrompt, desktopHint } from './access.js'
 import { widgetGesture } from './widget.js'
@@ -43,6 +44,7 @@ startTheme()
 document.body.dataset.surface = surface
 $('#app').innerHTML = surfaces[surface]()
 const send = (op, data = {}) => invoke('control', { op, data })
+if (main) mountEcho(send)
 if (!main && !floating) send('appearance').then(applyTheme, () => {})
 let noticeTimer,
   ui,

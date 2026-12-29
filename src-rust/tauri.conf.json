@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Hover",
+  "productName": "ECHO Desktop",
   "version": "0.9.13",
-  "identifier": "app.reflexdesk.desktop",
+  "identifier": "app.echo.localdesktop",
   "build": { "frontendDist": "../dist", "beforeBuildCommand": "npm run build" },
   "app": {
     "macOSPrivateApi": true,

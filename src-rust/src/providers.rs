@@ -757,7 +757,7 @@ pub(crate) async fn check_vision(http: &Client, k: &Keys, p: &Prefs) -> Result<b
     Ok(answer.to_ascii_lowercase().split_whitespace().eq(expected))
 }
 
-async fn executor_reply(
+pub(crate) async fn executor_reply(
     http: &Client,
     k: &Keys,
     p: &Prefs,
@@ -775,7 +775,7 @@ async fn executor_reply(
             let model = if p.vessel == Vessel::Carbon {
                 "gemini-4-carbon"
             } else {
-                "gemini-4-neon"
+                "gemini-3.1-flash-lite"
             };
             let mut parts = vec![json!({"text":text})];
             if let Some(jpeg) = image {

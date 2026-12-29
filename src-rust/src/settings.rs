@@ -657,7 +657,7 @@ pub fn data_dir() -> PathBuf {
     isolated_dir().unwrap_or_else(|| {
         dirs::data_local_dir()
             .expect("User application data")
-            .join("ReflexDesk")
+            .join("ECHO Desktop")
     })
 }
 /// The OS credential store belongs to the default profile only.
@@ -1014,6 +1014,9 @@ fn saved_prefs(dir: &Path) -> Option<Prefs> {
 }
 
 pub fn save_prefs(dir: &Path, p: &Prefs, keys: &Keys) -> Result<()> {
+    ensure!(p.recovery || (p.vessel == Vessel::Gemini && !p.local_only &&
+        !p.reflex && p.voice == Speech::Text && !p.embedding && !p.workspace),
+        "ECHO Desktop uses Gemini Flash-Lite for desktop tasks.");
     p.validate()?;
     private_dir(dir)?;
     let data = serde_json::to_string_pretty(p)?;
@@ -1040,17 +1043,27 @@ pub fn save_prefs(dir: &Path, p: &Prefs, keys: &Keys) -> Result<()> {
     crate::guard::set_incognito_shield(p.incognito_shield);
     Ok(())
 }
-pub fn load_prefs_and_keys(dir: &Path, use_vault: bool) -> (Prefs, Keys) {
-    if let Some(p) = saved_prefs(dir) {
-        crate::guard::set_incognito_shield(p.incognito_shield);
-        let keys = Keys::for_prefs(use_vault, &p).unwrap_or_else(|_| Keys::load(use_vault));
-        return (p, keys);
+pub fn load_prefs_and_keys(dir: &Path, _use_vault: bool) -> (Prefs, Keys) {
+    let mut p = saved_prefs(dir).unwrap_or_else(|| Prefs {
+        control_mode: crate::model::Mode::Guide,
+        ..Default::default()
+    });
+    if !p.recovery {
+        p.local_only = false;
+        p.vessel = Vessel::Gemini;
     }
-    let keys = Keys::load(use_vault);
-    let prefs = load_prefs(dir, &keys);
-    crate::guard::set_incognito_shield(prefs.incognito_shield);
-    (prefs, keys)
+    p.voice = Speech::Text;
+    p.reflex = false;
+    p.workspace = false;
+    p.embedding = false;
+    p.local_protocol = Protocol::Ollama;
+    p.local_url = "http://127.0.0.1:11434".into();
+    p.local_model = "qwen3-vl:2b".into();
+    crate::guard::set_incognito_shield(p.incognito_shield);
+    let keys = Keys::for_prefs(false, &p).unwrap_or_default();
+    (p, keys)
 }
+
 pub fn load_prefs(dir: &Path, keys: &Keys) -> Prefs {
     saved_prefs(dir).unwrap_or_else(|| {
         let mut p = Prefs {

@@ -1,0 +1,44 @@
+name: ECHO Windows
+on:
+  push:
+    branches: [echo-windows]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: echo-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.repository == 'dhairyakumar018/ECHO-Desktop'
+    runs-on: windows-2025
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - name: Build Windows app
+        run: cargo +1.95.0 build --locked --release --features custom-protocol --manifest-path src-rust/Cargo.toml --bin reflexdesk
+      - run: npm test
+      - name: Verify executable and generate checksum
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path package
+          Copy-Item src-rust/target/release/reflexdesk.exe package/ECHO-Desktop.exe
+          & ./package/ECHO-Desktop.exe --version
+          if ($LASTEXITCODE) { throw "Version check failed" }
+          $hash = (Get-FileHash package/ECHO-Desktop.exe -Algorithm SHA256).Hash
+          "$hash  ECHO-Desktop.exe" | Set-Content package/SHA256SUMS -Encoding ascii
+          Copy-Item LICENSE package/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ECHO-Windows-x64-unsigned
+          path: package/
+          if-no-files-found: error
+          retention-days: 5

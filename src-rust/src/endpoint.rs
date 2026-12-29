@@ -376,7 +376,7 @@ impl<'a> Target<'a> {
                 if let Some(jpeg) = image {
                     message["images"] = json!([jpeg]);
                 }
-                let mut body = json!({"model":model,"stream":false,"messages":[message],"options":{"num_predict":room,"temperature":0.1}});
+                let mut body = json!({"model":model,"stream":false,"keep_alive":0,"messages":[message],"options":{"num_ctx":4096,"num_predict":room,"temperature":0.1}});
                 if json_mode {
                     body["format"] = json!("json")
                 }

@@ -5043,3 +5043,16 @@ body.live #session[data-view='voice'] .talk .mic:hover:not(:disabled) {
 .check-actions { border-top: 1px solid var(--line); padding-top: 12px; justify-content: space-between; }
 #practice-result { margin-right: auto; font-size: 13px; }
 #setup-summary pre { font: 12px/1.6 var(--mono); user-select: text; -webkit-user-select: text; white-space: pre-wrap; }
+#echo-launch {position:fixed;right:20px;bottom:18px;z-index:12;background:var(--theme-accent);color:var(--theme-background);padding:10px 16px;border-radius:22px}
+#echo-panel {width:min(440px,94vw);max-height:90vh;margin:auto;background:var(--theme-background);color:var(--theme-foreground);border:1px solid var(--theme-accent);border-radius:20px;padding:22px;font:14px system-ui;overflow:auto}
+#echo-panel::backdrop {background:color-mix(in srgb,var(--theme-shadow) 65%,transparent)}
+#echo-panel header,#echo-panel label {display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+#echo-panel strong {letter-spacing:.23em;color:var(--theme-accent)}
+#echo-panel h2 {font:500 22px system-ui;margin:14px 0 18px}
+#echo-panel :is(input,select,textarea,button) {font:inherit;border:1px solid var(--theme-accent);border-radius:9px;background:var(--theme-background);color:inherit;padding:9px}
+#echo-panel :is(input,textarea) {display:block;width:100%;margin-bottom:12px}
+#echo-panel select {max-width:65%}
+#echo-panel button {cursor:pointer}
+#echo-panel button:hover,#echo-panel #ask {background:var(--theme-accent);color:var(--theme-background)}
+#echo-panel p {white-space:pre-wrap;line-height:1.55;margin:14px 0;overflow-wrap:anywhere}
+#echo-panel [role=status] {color:var(--theme-foreground);font-size:13px}
